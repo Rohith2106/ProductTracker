@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background-color: #d4edda; color: #155724; }
+        .disconnected { background-color: #f8d7da; color: #721c24; }
+        .message { background-color: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>WebSocket Connection Test</h1>
+    
+    <div id="status" class="status disconnected">
+        Disconnected
+    </div>
+    
+    <button onclick="connect()">Connect</button>
+    <button onclick="disconnect()">Disconnect</button>
+    <button onclick="testNotification()">Test Notification</button>
+    
+    <div id="messages"></div>
+
+    <script>
+        let ws = null;
+        const statusDiv = document.getElementById('status');
+        const messagesDiv = document.getElementById('messages');
+
+        function updateStatus(connected) {
+            if (connected) {
+                statusDiv.textContent = 'Connected to WebSocket';
+                statusDiv.className = 'status connected';
+            } else {
+                statusDiv.textContent = 'Disconnected';
+                statusDiv.className = 'status disconnected';
+            }
+        }
+
+        function addMessage(message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'status message';
+            messageDiv.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function connect() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addMessage('Already connected');
+                return;
+            }
+
+            addMessage('Connecting to WebSocket...');
+            ws = new WebSocket('ws://localhost:8080/ws');
+
+            ws.onopen = function() {
+                addMessage('WebSocket connected successfully');
+                updateStatus(true);
+            };
+
+            ws.onmessage = function(event) {
+                addMessage('Message received: ' + event.data);
+                try {
+                    const alert = JSON.parse(event.data);
+                    if (alert.title) {
+                        addMessage('🎉 ' + alert.title + ': ' + alert.body);
+                    }
+                } catch (e) {
+                    addMessage('Could not parse message as JSON');
+                }
+            };
+
+            ws.onclose = function(event) {
+                addMessage('WebSocket disconnected: ' + event.code + ' ' + event.reason);
+                updateStatus(false);
+            };
+
+            ws.onerror = function(error) {
+                addMessage('WebSocket error: ' + error);
+                updateStatus(false);
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+                updateStatus(false);
+                addMessage('Disconnected manually');
+            }
+        }
+
+        async function testNotification() {
+            try {
+                const response = await fetch('http://localhost:8080/api/test-notification', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: 'Test notification from frontend!'
+                    })
+                });
+                
+                const data = await response.json();
+                addMessage('Test notification sent: ' + JSON.stringify(data));
+            } catch (error) {
+                addMessage('Error sending test notification: ' + error.message);
+            }
+        }
+
+        // Auto-connect on page load
+        window.onload = function() {
+            connect();
+        };
+    </script>
+</body>
+</html>
